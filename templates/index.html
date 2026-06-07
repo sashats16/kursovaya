@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ИАД-система проверки контрагентов</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 30px 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        .form-card, .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #555; font-weight: 600; }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        input[type="text"]:focus { outline: none; border-color: #667eea; }
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { opacity: 0.9; }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #dc3545;
+            margin-bottom: 20px;
+        }
+        .result-header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            margin-bottom: 25px;
+        }
+        .result-header h2 { color: #333; font-size: 24px; margin-bottom: 10px; }
+        
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { color: #555; font-weight: 500; }
+        .info-value { color: #333; font-weight: 600; }
+        
+        .status-active { color: #28a745; }
+        .status-liquidated { color: #dc3545; }
+        .status-bankrupt { color: #fd7e14; }
+        
+        .final-result {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 20px;
+        }
+        .final-result .score { font-size: 48px; font-weight: bold; margin: 10px 0; }
+        .final-result .category { font-size: 20px; margin-bottom: 10px; }
+        .final-result .recommendation {
+            font-size: 18px;
+            font-weight: 600;
+            background: rgba(255,255,255,0.2);
+            padding: 10px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 ИАД-система проверки контрагентов</h1>
+        
+        <div class="form-card">
+            <form method="POST">
+                <div class="form-group">
+                    <label for="inn">ИНН контрагента:</label>
+                    <input type="text" id="inn" name="inn" required 
+                           placeholder="Например: 7707083893"
+                           value="{{ request.form.inn if request.form else '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="name">Наименование организации:</label>
+                    <input type="text" id="name" name="name" required 
+                           placeholder="Например: ПАО Сбербанк"
+                           value="{{ request.form.name if request.form else '' }}">
+                </div>
+                <button type="submit">Проверить контрагента</button>
+            </form>
+        </div>
+        
+        {% if error %}
+            <div class="error"> {{ error }}</div>
+        {% endif %}
+        
+        {% if result %}
+            <div class="result-card">
+                <div class="result-header">
+                    <h2>📋 Результат проверки</h2>
+                    <div>ИНН: {{ result.inn }}</div>
+                    <div>{{ result.name }}</div>
+                </div>
+                
+                <!-- Сведения из ЕГРЮЛ -->
+                <div class="section">
+                    <h3>📄 Сведения из ЕГРЮЛ (ФНС)</h3>
+                    <div class="info-row">
+                        <span class="info-label">Статус:</span>
+                        <span class="info-value status-{{ result.status|lower }}">{{ result.status }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Дата регистрации:</span>
+                        <span class="info-value">{{ result.registration_date }}</span>
+                    </div>
+                </div>
+                
+                <!-- Данные ФССП -->
+                <div class="section">
+                    <h3>⚖️ Исполнительные производства (ФССП)</h3>
+                    <div class="info-row">
+                        <span class="info-label">Количество производств:</span>
+                        <span class="info-value">{{ result.fssp.proceedings_count }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Сумма задолженности:</span>
+                        <span class="info-value">{{ result.fssp.debt_amount }} руб.</span>
+                    </div>
+                </div>
+                
+                <!-- Данные КАД -->
+                <div class="section">
+                    <h3>🏛️ Арбитражные дела (КАД)</h3>
+                    <div class="info-row">
+                        <span class="info-label">Всего дел:</span>
+                        <span class="info-value">{{ result.kad.total_cases }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">В качестве ответчика:</span>
+                        <span class="info-value">{{ result.kad.defendant_cases }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Сумма исковых требований:</span>
+                        <span class="info-value">{{ result.kad.claim_amount }} руб.</span>
+                    </div>
+                </div>
+                
+                <!-- История взаимодействий -->
+                <div class="section">
+                    <h3>📊 История взаимодействий</h3>
+                    <div class="info-row">
+                        <span class="info-label">Количество договоров:</span>
+                        <span class="info-value">{{ result.n_contracts }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Срывов сроков:</span>
+                        <span class="info-value">{{ result.n_delays }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Коэффициент надёжности:</span>
+                        <span class="info-value">{{ "%.2f"|format(result.k_reliability) }}</span>
+                    </div>
+                </div>
+                
+                <!-- Итоговый результат -->
+                <div class="final-result">
+                    <div>Индекс риска</div>
+                    <div class="score">{{ result.risk_score }} / 100</div>
+                    <div class="category">Категория: {{ result.category }}</div>
+                    <div class="recommendation">{{ result.recommendation }}</div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
